@@ -1,0 +1,326 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.fft import fft
+
+fs = 100
+t = np.linspace(0, 1, fs, endpoint=False)
+signal = np.sin(2 * np.pi * 5 * t)
+downsampled_signal = signal[::2]
+upsampled_signal = np.zeros(len(signal) * 2)
+upsampled_signal[::2] = signal
+N = len(signal)
+fft_spectrum = fft(signal)
+frequencies = np.fft.fftfreq(N, d=1/fs)
+plt.figure(figsize=(10, 8))
+plt.subplot(4, 1, 1)
+plt.plot(t, signal, color="tab:blue", alpha=0.5, label="Continuous Waveform")
+plt.stem(t, signal, linefmt="C0-", markerfmt="C0o", basefmt="k-", label="Samples (100 Hz)")
+plt.title("Original Signal (5 Hz Sine Wave @ 100 Hz fs)")
+plt.xlabel("Time (seconds)")
+plt.ylabel("Amplitude")
+plt.legend(loc="upper right")
+plt.subplot(4, 1, 2)
+plt.stem(np.arange(len(downsampled_signal)), downsampled_signal,
+         linefmt="C1-", markerfmt="C1o", basefmt="k-", label="Downsampled (x2)")
+plt.title("Downsampled Signal (Every 2nd sample retained, 50 samples total)")
+plt.xlabel("Sample Index [n]")
+plt.ylabel("Amplitude")
+plt.legend(loc="upper right")
+plt.subplot(4, 1, 3)
+plt.stem(np.arange(len(upsampled_signal)), upsampled_signal,
+         linefmt="C2-", markerfmt="C2o", basefmt="k-", label="Upsampled (Zero-Inserted)")
+plt.title("Upsampled Signal (Zero-Inserted, 200 samples total)")
+plt.xlabel("Sample Index [n]")
+plt.ylabel("Amplitude")
+plt.legend(loc="upper right")
+plt.subplot(4, 1, 4)
+plt.plot(frequencies[:N // 2], np.abs(fft_spectrum[:N // 2]),
+         color="tab:red", label="Magnitude Spectrum")
+plt.title("FFT Frequency Spectrum (Identifies active frequencies)")
+plt.xlabel("Frequency (Hz)")
+plt.ylabel("Magnitude")
+plt.legend(loc="upper right")
+
+plt.tight_layout()
+plt.show()
+
+#2#
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy import signal
+
+t = np.linspace(0, 3, 300)
+triangle_sig = signal.sawtooth(2 * np.pi * 1 * t, width=0.5)
+correlation = np.correlate(triangle_sig, triangle_sig, mode="full")
+lags = np.arange(-len(triangle_sig) + 1, len(triangle_sig))
+plt.figure(figsize=(10, 5))
+plt.subplot(2, 1, 1)
+plt.plot(t, triangle_sig, color="g")
+plt.title("3-Period Triangle Wave Signal")
+plt.xlabel("Time (seconds)")
+plt.ylabel("Amplitude")
+plt.grid(True)
+plt.subplot(2, 1, 2)
+plt.plot(lags, correlation, color="r")
+plt.title("Autocorrelation of the Signal (Peaks reveal periodicity)")
+plt.xlabel("Lags (Sample Shift)")
+plt.ylabel("Correlation Value")
+plt.grid(True)
+
+plt.tight_layout()
+plt.show()
+
+#3#
+%matplotlib inline
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+image = np.zeros((100, 100), dtype=np.uint8)
+image[30:70, 30:70] = 255
+
+kernel_sobel_v = np.array([
+    [-1, 0, 1],
+    [-2, 0, 2],
+    [-1, 0, 1]
+], dtype=np.float32)
+
+convolved_image = cv2.filter2D(src=image, ddepth=-1, kernel=kernel_sobel_v)
+
+scene = np.zeros((200, 200), dtype=np.uint8)
+cv2.circle(scene, (50, 50), 20, 180, -1)
+cv2.rectangle(scene, (120, 120), (160, 160), 255, -1)
+
+template = scene[120:160, 120:160].copy()
+match_result = cv2.matchTemplate(scene, template, cv2.TM_CCOEFF_NORMED)
+min_val, max_val, min_loc, max_loc = cv2.minMaxLoc(match_result)
+
+top_left = max_loc
+h, w = template.shape
+bottom_right = (top_left[0] + w, top_left[1] + h)
+
+matched_scene = scene.copy()
+cv2.rectangle(matched_scene, top_left, bottom_right, 255, 2)
+fig, axes = plt.subplots(2, 3, figsize=(12, 8))
+
+axes[0, 0].imshow(image, cmap='gray')
+axes[0, 0].set_title("1. Original Image")
+
+axes[0, 1].imshow(convolved_image, cmap='gray')
+axes[0, 1].set_title("2. Convolved (Edge Output)")
+
+axes[0, 2].imshow(convolved_image > 0, cmap='gray')
+axes[0, 2].set_title("3. Post-Convolution Binary Edges")
+
+axes[1, 0].imshow(template, cmap='gray')
+axes[1, 0].set_title("4. Search Template")
+
+axes[1, 1].imshow(scene, cmap='gray')
+axes[1, 1].set_title("5. Input Scene")
+
+axes[1, 2].imshow(matched_scene, cmap='gray')
+axes[1, 2].set_title(f"6. Matched Target (Score: {max_val:.2f})")
+
+for ax in axes.ravel():
+    ax.axis('off')
+
+plt.tight_layout()
+plt.show()
+
+#4#
+import numpy as np
+import matplotlib.pyplot as plt
+from skimage import io, exposure
+from skimage.color import rgb2gray
+img = io.imread("sample.jpg")
+if img.ndim == 3:
+    img = rgb2gray(img)
+
+max_pixel = img.max()
+if max_pixel > 1:
+    img = img / 255.0
+log_img = np.log1p(img) / np.log1p(img.max())
+power_img = img ** 0.5
+contrast_img = exposure.rescale_intensity(img)
+hist_img = exposure.equalize_hist(img)
+threshold_img = img > 0.5
+pixels = img * 255
+random_values = np.random.randint(0, 256, img.shape)
+halftone_img = pixels > random_values
+images = [img, log_img, power_img, contrast_img, hist_img, threshold_img, halftone_img]
+titles = ["Original", "Log", "Power-law", "Contrast",
+          "Histogram Equalization", "Thresholding", "Halftoning"]
+
+plt.figure(figsize=(15, 11))
+for i in range(len(images)):
+    plt.subplot(3, 3, i + 1)
+    plt.imshow(images[i], cmap="gray")
+    plt.title(titles[i])
+    plt.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+#5#
+import numpy as np
+import matplotlib.pyplot as plt
+from skimage import io, color
+from scipy.signal import convolve2d
+img = color.rgb2gray(io.imread("sample.jpg"))
+kx = np.array([[-1, 1]])
+ky = np.array([[-1], [1]])
+gx = convolve2d(img, kx, mode="same", boundary="symm")
+gy = convolve2d(img, ky, mode="same", boundary="symm")
+gradient = np.hypot(gx, gy)
+kernel = np.array([[0, -1, 0],
+                   [-1, 4, -1],
+                   [0, -1, 0]])
+laplacian = convolve2d(img, kernel, mode="same", boundary="symm")
+
+images = [img, gx, gy, gradient, laplacian]
+titles = ["Original", "Gradient X", "Gradient Y",
+          "Gradient Magnitude", "Laplacian"]
+
+plt.figure(figsize=(15, 10))
+for i in range(len(images)):
+    plt.subplot(2, 3, i + 1)
+    plt.imshow(images[i], cmap="gray")
+    plt.title(titles[i])
+    plt.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+#6#
+import cv2 as cv
+import matplotlib.pyplot as plt
+from skimage import io
+
+img = io.imread("sample.jpg")
+img = cv.cvtColor(img, cv.COLOR_RGB2GRAY)
+linear = cv.GaussianBlur(img, (21, 21), 0)
+nonlinear = cv.medianBlur(img, 21)
+plt.figure(figsize=(18, 10))
+
+plt.subplot(1, 3, 1)
+plt.imshow(img, cmap="gray")
+plt.title("Original Image")
+plt.axis("off")
+
+plt.subplot(1, 3, 2)
+plt.imshow(linear, cmap="gray")
+plt.title("Linear Smoothing")
+plt.axis("off")
+
+plt.subplot(1, 3, 3)
+plt.imshow(nonlinear, cmap="gray")
+plt.title("Nonlinear Smoothing")
+plt.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+#7#
+import numpy as np
+import matplotlib.pyplot as plt
+from skimage import io, color, filters
+img = color.rgb2gray(io.imread("sample.jpg"))
+smoothed = filters.gaussian(img, sigma=5)
+sharpened = np.clip(img + filters.laplace(img), 0, 1)
+amount = 5
+detail = img - smoothed
+unsharp = np.clip(img + amount * detail, 0, 1)
+images = [img, smoothed, sharpened, unsharp]
+titles = ["Original", "Smoothing", "Sharpening", "Unsharp Masking"]
+
+plt.figure(figsize=(15, 9))
+for i in range(len(images)):
+    plt.subplot(1, 4, i + 1)
+    plt.imshow(images[i], cmap="gray")
+    plt.title(titles[i])
+    plt.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+#8#
+import matplotlib.pyplot as plt
+from skimage import io, color, feature, filters
+img = color.rgb2gray(io.imread("sample.jpg"))
+sobel = filters.sobel(img)
+canny = feature.canny(img, sigma=2)
+roberts = filters.roberts(img)
+scharr = filters.scharr(img)
+prewitt = filters.prewitt(img)
+images = [img, sobel, canny, roberts, scharr, prewitt]
+titles = ["Original Image", "Sobel Edge Detection", "Canny Edge Detection",
+          "Roberts Edge Detection", "Scharr Edge Detection", "Prewitt Edge Detection"]
+
+plt.figure(figsize=(12, 10))
+for i in range(len(images)):
+    plt.subplot(2, 3, i + 1)
+    plt.imshow(images[i], cmap="gray")
+    plt.title(titles[i])
+    plt.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+#9#
+import matplotlib.pyplot as plt
+from skimage import io, color, morphology
+img = color.rgb2gray(io.imread("sample.jpg"))
+binary = img > 0.4
+footprint = morphology.disk(5)
+eroded = morphology.erosion(binary, footprint)
+dilated = morphology.dilation(binary, footprint)
+opened = morphology.opening(binary, footprint)
+closed = morphology.closing(binary, footprint)
+white_tophat = morphology.white_tophat(binary, footprint)
+black_tophat = morphology.black_tophat(binary, footprint)
+skeleton = morphology.skeletonize(binary)
+convex_hull = morphology.convex_hull_image(binary)
+small_objects_removed = morphology.remove_small_objects(
+    binary, min_size=500, connectivity=1
+)
+boundary = binary & ~morphology.erosion(binary)
+
+rectangular_footprint = morphology.footprint_rectangle((3, 3))
+beucher_gradient = morphology.dilation(
+    img, footprint=rectangular_footprint
+) - morphology.erosion(img, footprint=rectangular_footprint)
+
+images = [
+    binary, eroded, dilated, convex_hull, closed, opened,
+    skeleton, white_tophat, black_tophat, small_objects_removed,
+    boundary, beucher_gradient
+]
+titles = [
+    "Original Image", "Erosion", "Dilation", "Convex Hull",
+    "Closing", "Opening", "Skeletonized", "White Top Hat",
+    "Black Top Hat", "Small Objects Removed", "Boundary Extracted",
+    "Beucher Gradient"
+]
+
+plt.figure(figsize=(12, 16))
+for i in range(len(images)):
+    plt.subplot(4, 3, i + 1)
+    plt.imshow(images[i], cmap="gray")
+    plt.title(titles[i])
+    plt.axis("off")
+
+plt.tight_layout()
+plt.show()
+
+
+
+
+
+
+
+
+
+
+
+
+
