@@ -1,0 +1,320 @@
+(R1)
+config t 
+hostname R1 
+interface Loopback0
+ip address 209.168.1.1 255.255.255.0 
+interface Serial 1/0 
+ip address 209.165.201.2 255.255.255.252 
+clock rate 128000 
+bandwidth 128 
+no shutdown 
+interface Serial 1/1 
+ip address 209.165.202.130 255.255.255.252 
+bandwidth 128 
+no shutdown 
+end 
+
+(R2)
+config t 
+hostname ISP1 
+interface Loopback0 
+ip address 209.165.200.254 255.255.255.255
+interface Loopback1 
+ip address 209.165.201.30 255.255.255.255 
+interface Serial 1/0 
+ip address 209.165.201.1 255.255.255.252 
+bandwidth 128 
+no shutdown 
+interface Serial 1/1 
+ip address 209.165.200.225 255.255.255.252 
+clock rate 128000 
+bandwidth 128
+no shutdown 
+end 
+
+(R3)
+config t 
+hostname ISP2 
+interface Loopback0 
+ip address 209.165.200.254 255.255.255.255 
+interface Loopback1 
+ip address 209.165.202.158 255.255.255.255 
+interface Serial 1/0 
+ip address 209.165.202.129 255.255.255.252 
+clock rate 128000 
+bandwidth 128 
+no shutdown 
+interface Serial 1/1 
+
+show interfaces description | include up 
+show interfaces description | include up 
+show interfaces description | include up
+
+R1#tclsh
+foreach address { 
++>(tcl)#209.165.200.254 
++>(tcl)#209.165.201.30 
++>(tcl)#209.165.202.158
+ } {
+ ping $address source 192.168.1.1
+ } 
++>(tcl)#} 
+
+exit
+config t 
+ip sla 11 
+icmp-echo 209.165.201.30 
+frequency 10 
+exit 
+ip sla schedule 11 life forever start-time now 
+end
+show ip sla configuration 11 
+show ip route 
+
+(P2)
+
+(R1)
+conf t
+int f0/1 
+ip add 192.168.1.1 255.255.255.0 
+no shut 
+exit
+int f0/0 
+ip add 192.168.22.1 255.255.255.0 
+no shut 
+exit
+ 
+(R2)
+int f0/1 
+ip add 192.168.22.2 255.255.255.0 
+no shut 
+exit
+int f0/0 
+ip add 192.168.2.1 255.255.255.0 
+no shut 
+exit
+int f1/0
+ip add 192.168.33.2 255.255.255.0
+no shut
+exit
+
+(R3)
+conf t
+int f0/1  
+ip add 192.168.3.1 255.255.255.0
+no shut 
+exit
+int f0/0 
+ip add 192.168.33.3 255.255.255.0 
+no shut
+exit
+
+(R1)
+ router eigrp 100 
+network 192.168.1.0 
+network 192.168.22.0
+exit
+
+sh ip route 
+
+PC1> ip 192.168.1.5/24 192.168.1.1
+
+
+(extended)
+  R1(config)#ip dhcp pool ipcisco
+ R1(dhcp-config)#network 10.0.0.0 255.255.255.0 
+R1(dhcp-config)#default-router 10.0.0.1
+ R1(dhcp-config)#ip dhcp excluded-address 10.0.0.1 
+2)Static route configuration 
+R1(config)#ip route 30.0.0.0 255.255.255.0 20.0.0.2 
+3)Extended access list configuration 
+R1(config)#ip access-list extended 100 
+R1(config-ext-nacl)#1 permit icmp  10.0.0.0 0.0.0.255 20.0.0.2 0.0.0.255 echo-$ 
+R1(config-ext-nacl)#2 deny icmp 10.0.0.0 0.0.0.255 20.0.0.2 0.0.0.255
+ R1(config-ext-nacl)#3 permit ip any any 
+R1(config-ext-nacl)#^Z 
+R1(config)#int fa1/0
+ R1(config-if)#ip add 10.0.0.1 255.255.255.0 
+R1(config-if)#ip access-group 100 in 
+R1(config-if)#exit
+ R1(config)#int f0/0
+ R1(config-if)#ip add 20.0.0.1 255.255.255.0 
+R1(config-if)#no shut 
+R1(config-if)#exit 
+ R1(config)#int f1/0 
+R1(config-if)#ip add 10.0.0.1 255.255.255.0
+ R1(config-if)#no shut
+ R1(config-if)#exit 
+
+
+R1#show ip access-list 100 
+
+PC1> ping 20.0.0.2 
+
+
+5(p ospf)
+
+
+R1#conf t 
+
+ R1(config)#interface fastEthernet 0/0 
+R1(config-if)#description To R2 
+R1(config-if)#ip address 1.1.1.1 255.255.255.252 
+R1(config-if)#no shut 
+R1(config-if)#e 
+
+R1(config-if)#exit 
+R1(config)# 
+R1(config)#interface fastEthernet 0/1 
+R1(config-if)#description To Local LAN 
+R1(config-if)#ip address 192.168.1.1 255.255.255.0 
+R1(config-if)#no shut 
+
+R1(config-if)#exit 
+R1(config)#end 
+
+R1#sh ip interface brief 
+
+R2#conf t 
+Enter configuration commands, one per line.  End with CNTL/Z. 
+R2(config)#interface fastEthernet 0/0 
+R2(config-if)#ip address 1.1.1.2 255.255.255.252 
+R2(config-if)#no shut 
+R2(config-if)#description to R1 
+R2(config-if)#exit 
+R2(config)#interface fastEthernet 0/1 
+R2(config-if)#description To R3 
+R2(config-if)#ip address 2.2.2.2 255.255.255.252 
+R2(config-if)#no shut 
+R2(config-if)#end 
+
+R3#conf t 
+ 
+R3(config)#interface fastEthernet 0/1 
+R3(config-if)#description to R2 
+R3(config-if)#ip address 2.2.2.1 255.255.255.252 
+R3(config-if)#no shut 
+R3(config-if)#exit 
+
+ 
+R3(config)#interface fastEthernet 0/0 
+R3(config-if)#description to Local LAN 
+R3(config-if)#ip address 172.16.1.1 255.255.255.0 
+R3(config-if)#no shut 
+R3(config-if)#end 
+R3# 
+R3#sh ip interface brief 
+
+PC1> ip 192.168.1.100/24 192.168.1.1 Checking for duplicate address... 
+PC1 : 192.168.1.100 255.255.255.0 gateway 192.168.1.1 
+PC1> ping 192.168.1.1 
+
+
+(7 mu_ospf)
+
+R1#conf t 
+Enter configuration commands, one per line.  End with CNTL/Z. 
+R1(config)#int f0/0 
+R1(config-if)#ip address 13.0.0.1 255.0.0.0 
+R1(config-if)#no shut 
+R1(config-if)#exit 
+R1(config)#end
+ 
+R1#show ip int brief 
+
+R1#conf t 
+R1(config)#router ospf 10 
+R1(config-router)#net 12.0.0.0 0.0.0.255 area 0 
+R1(config-router)#net 192.168.3.0 0.0.0.255 area 10 
+R1(config-router)#net 13.0.0.0 0.0.0.255 area 10 
+R1(config-router)#do wr . 
+
+R1(config-router)#do sh run | sec ospf 
+router ospf 10  log-adjacency-changes 
+ network 12.0.0.0 0.0.0.255 area 0 
+ network 13.0.0.0 0.0.0.255 area 10  
+network 192.168.3.0 0.0.0.255 area 10 
+ network 192.0.0.0 0.255.255.255 area 10 
+
+R2#sh ip int brief 
+
+R2(config)#router ospf 10 
+(config-router)#net 13.0.0.0 0.255.255.255 area 10 
+R2(config-router)#net 192.168.4.0 0.0.0.255 area 20 
+R2(config-router)#net 10.0.0.0 0.255.255.255 area 20 
+R2(config-router)#do wr 
+R2(config-router)#do sh run | sec ospf 
+router ospf 10 
+log-adjacency-changes
+ network 10.0.0.0 0.255.255.255 area 20 
+network 13.0.0.0 0.255.255.255 area 10
+ network 192.168.4.0 0.0.0.255 area 20 
+
+
+R3 
+R3#sh ip int brief 
+
+
+R3(config)#router ospf 10 
+R3(config-router)#net 11.0.0.0 0.0.0.255 area 30 
+R3(config-router)#net 192.168.2.0 0.255.255.255 area 0 
+R3(config-router)#net 12.0.0.0 0.0.0.255 area 0 
+R3(config-router)#do wr  
+R3(config-router)#do sh run | sec ospf router
+ ospf 10 log-adjacency-changes 
+network 11.0.0.0 0.0.0.255 area 30 
+network 12.0.0.0 0.0.0.255 area 0 
+network 192.0.0.0 0.255.255.255 area 0 
+
+
+R4#sh ip int brief 
+
+R4(config)#router ospf 10 
+R4(config-router)#net 10.0.0.2 0.0.0.255 area 20 
+R4(config-router)#net 192.168.1.0 0.255.255.255 area 30 
+R4(config-router)#net 11.0.0.0 0.0.0.255 area 30 
+R4(config-router)#do wr 
+R4(config-router)#do sh run | sec ospf 
+router ospf 10 log-adjacency-changes 
+network 10.0.0.0 0.0.0.255 area 20 
+network 11.0.0.0 0.0.0.255 area 30 
+network 192.0.0.0 0.255.255.255 area 30 
+
+ Ping PC1 from PC4 
+PC4> ping 192.168.3.2 
+PC4> ping 192.168.2.2 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
